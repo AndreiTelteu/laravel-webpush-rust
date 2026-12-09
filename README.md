@@ -66,6 +66,7 @@ Settings are read from the environment. Put them in `.env`:
 | `WEBPUSH_TTL` | `2419200` | Seconds a push service keeps an undelivered message, when the message sets none (four weeks). |
 | `WEBPUSH_URGENCY` | none | `very-low`, `low`, `normal` or `high`, when the message sets none. |
 | `WEBPUSH_TIMEOUT` | `30` | Request timeout in seconds. |
+| `WEBPUSH_CONNECT_TIMEOUT` | `10` | Connect timeout in seconds. |
 | `WEBPUSH_MAX_CONCURRENCY` | `20` | Subscriptions sent to at the same time. |
 | `WEBPUSH_LOGGING` | `false` | Emit a `tracing` debug event for every request (the push service's origin, never the endpoint path). |
 
@@ -330,7 +331,8 @@ With the framework, resolve the configured client with `laravel::resolve::<WebPu
 
 An `Error` means the request could not be built: `Subscription` (invalid endpoint or keys),
 `UnsupportedContentEncoding`, `Vapid` (unusable keys or subject), `PayloadTooLarge` (over 4078 bytes), `Message` (a
-declarative message without title or navigate URL), `Options` (an invalid topic), `Encryption` and `Config`.
+payload that cannot be built), `MessageValidation` (a declarative message without title or navigate URL), `Options`
+(an invalid topic), `Encryption` and `Config`.
 Everything the push service answers is a `SendReport`. The crate does not retry on its own; a queued notification is
 retried by the framework's queue.
 
@@ -390,7 +392,7 @@ the error and report types. The HTTP stack (`reqwest` 0.13 with rustls and the `
 | Migration (`morphs`, `endpoint` 1024 ASCII unique, keys, encoding, timestamps) | Yes, as one migration. |
 | `aesgcm` content encoding | Not supported; sent as `aes128gcm` (see above). |
 | `config('webpush.model')`, a custom subscription model | Not ported: the model is `PushSubscription`. |
-| `client_options` (Guzzle or Laravel HTTP client options) | Not ported: `WEBPUSH_TIMEOUT` only. |
+| `client_options` (Guzzle or Laravel HTTP client options) | Not ported as free-form options: `WEBPUSH_TIMEOUT`, `WEBPUSH_MAX_CONCURRENCY` and `WEBPUSH_LOGGING` are typed keys, and the system proxy variables (`HTTPS_PROXY`, `ALL_PROXY`) apply. |
 | `ReportHandlerInterface` to replace the report handler | Not ported: listen for the two events instead. |
 | Publishing config and migration stubs | Not needed: config comes from the environment and the migration runs with `laravel migrate`. |
 | Owners with string keys | Not supported: `subscribable_id` is an integer, as `morphs` creates it. |

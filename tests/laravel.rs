@@ -231,6 +231,28 @@ async fn the_config_section_reads_the_environment_with_php_defaults() {
 }
 
 #[laravel::test]
+async fn the_connect_timeout_is_read_from_the_environment() {
+    let defaults = configure().create();
+    let config = defaults.config();
+    let settings = config
+        .section::<WebPushConfig>()
+        .client_config(&config.app.url, &config.app.base_path)
+        .unwrap();
+
+    assert_eq!(settings.connect_timeout.as_secs(), 10);
+
+    let app = configure().with_env("WEBPUSH_CONNECT_TIMEOUT", "3").create();
+    let config = app.config();
+    let settings = config
+        .section::<WebPushConfig>()
+        .client_config(&config.app.url, &config.app.base_path)
+        .unwrap();
+
+    assert_eq!(settings.connect_timeout.as_secs(), 3);
+    assert_eq!(settings.timeout.as_secs(), 30, "the request timeout is independent");
+}
+
+#[laravel::test]
 async fn a_pem_file_wins_and_is_resolved_against_the_application_root() {
     let (public, private) = common::rfc_pair();
     let dir = temp_dir();
@@ -340,6 +362,36 @@ async fn a_custom_table_name_is_used_by_the_migration_and_the_helpers() {
 
         assert_eq!(db::table("browser_subscriptions").count().await?, 1);
         assert_eq!(taylor.push_subscriptions().await?.len(), 1);
+
+        Ok(())
+    })
+    .await
+    .unwrap();
+}
+
+#[laravel::test]
+async fn the_configured_table_is_public_and_the_endpoint_length_matches_the_migration() {
+    let app = boot(configure().with_env("WEBPUSH_DB_TABLE", "browser_subscriptions")).await;
+    let browser = Browser::new();
+
+    assert_eq!(PushSubscription::ENDPOINT_MAX_LENGTH, 1024);
+
+    app.scope(async || -> laravel::Result<()> {
+        let taylor = user("Taylor").await?;
+
+        taylor
+            .update_push_subscription(
+                "https://push.example.net/t",
+                Some(&browser.p256dh()),
+                Some(&browser.auth_secret()),
+                None,
+            )
+            .await?;
+
+        let rows = WebPushConfig::current().table().get::<PushSubscription>().await?;
+
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].endpoint, "https://push.example.net/t");
 
         Ok(())
     })
@@ -602,6 +654,59 @@ async fn a_fixed_route_sends_a_declarative_message() {
             "notification": { "title": "Approved!", "navigate": "https://myapp.com" },
         })
     );
+}
+
+#[laravel::test]
+async fn a_failing_listener_does_not_stop_the_remaining_subscriptions() {
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    let server = MockServer::start().await;
+
+    mount(&server, "first", 410).await;
+    mount(&server, "second", 410).await;
+
+    let app = boot(configure().with_events(|events, _| {
+        events.listen(
+            async |_event: event::Event<WebPushNotificationFailed>| -> laravel::Result<()> {
+                match CALLS.fetch_add(1, Ordering::SeqCst) {
+                    0 => Err(laravel::abort_with(500, "the listener failed")),
+                    _ => Ok(()),
+                }
+            },
+        );
+    }))
+    .await;
+    let first = Browser::new();
+    let second = Browser::new();
+
+    let result = app
+        .scope(async || -> laravel::Result<()> {
+            let taylor = user("Taylor").await?;
+
+            for (name, browser) in [("first", &first), ("second", &second)] {
+                taylor
+                    .update_push_subscription(
+                        &endpoint(&server, name),
+                        Some(&browser.p256dh()),
+                        Some(&browser.auth_secret()),
+                        None,
+                    )
+                    .await?;
+            }
+
+            let sent = notification::to(&taylor).send(AccountApproved).await;
+
+            assert!(
+                taylor.push_subscriptions().await?.is_empty(),
+                "both expired rows are deleted"
+            );
+
+            sent
+        })
+        .await;
+
+    assert!(result.is_err_and(|error| error.to_string().contains("the listener failed")));
+    assert_eq!(CALLS.load(Ordering::SeqCst), 2, "the second event is still dispatched");
 }
 
 #[laravel::test]

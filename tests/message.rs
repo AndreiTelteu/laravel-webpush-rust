@@ -159,9 +159,23 @@ fn a_declarative_message_needs_a_title_and_a_navigate_url() {
     let no_title = DeclarativeWebPushMessage::new().navigate("https://a.example");
     let blank_navigate = DeclarativeWebPushMessage::new().title("T").navigate("  ");
 
-    assert!(matches!(no_title.to_array(), Err(Error::Message(reason)) if reason.contains("\"title\" must be set")));
     assert!(
-        matches!(blank_navigate.to_array(), Err(Error::Message(reason)) if reason.contains("\"navigate\" must be set"))
+        matches!(no_title.to_array(), Err(Error::MessageValidation(reason)) if reason.contains("\"title\" must be set"))
+    );
+    assert!(
+        matches!(blank_navigate.to_array(), Err(Error::MessageValidation(reason)) if reason.contains("\"navigate\" must be set"))
+    );
+}
+
+#[test]
+fn a_push_message_without_a_title_fails_validation_in_both_array_and_payload() {
+    let message = PushMessage::from(DeclarativeWebPushMessage::new().navigate("https://a.example"));
+
+    assert!(matches!(message.to_array(), Err(Error::MessageValidation(_))));
+    assert!(matches!(message.payload(), Err(Error::MessageValidation(_))));
+    assert_eq!(
+        message.payload().unwrap_err().to_string(),
+        "Invalid Web Push message: \"title\" must be set for Declarative Web Push messages"
     );
 }
 

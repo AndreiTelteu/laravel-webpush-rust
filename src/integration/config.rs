@@ -50,6 +50,9 @@ pub struct WebPushConfig {
     /// Request timeout.
     #[env("WEBPUSH_TIMEOUT", seconds, default = 30)]
     pub timeout: ExactDuration,
+    /// Connect timeout.
+    #[env("WEBPUSH_CONNECT_TIMEOUT", seconds, default = 10)]
+    pub connect_timeout: ExactDuration,
     /// How many subscriptions are sent to at the same time.
     #[env("WEBPUSH_MAX_CONCURRENCY", default = 20)]
     pub max_concurrency: usize,
@@ -138,14 +141,18 @@ impl WebPushConfig {
             ttl: self.ttl,
             urgency: self.urgency,
             timeout: self.timeout.into(),
+            connect_timeout: self.connect_timeout.into(),
             max_concurrency: self.max_concurrency,
             logging: self.logging,
-            ..ClientConfig::default()
         })
     }
 
-    /// A query on the subscriptions table and connection.
-    pub(crate) fn table(&self) -> Builder {
+    /// A query on the configured subscriptions table and connection (`WEBPUSH_DB_TABLE`,
+    /// `WEBPUSH_DB_CONNECTION`).
+    ///
+    /// Use it instead of [`PushSubscription::query`](crate::PushSubscription), which always reads
+    /// `push_subscriptions` on the default connection.
+    pub fn table(&self) -> Builder {
         let builder = db::table(self.table.clone());
 
         match non_empty(self.connection.as_ref()) {

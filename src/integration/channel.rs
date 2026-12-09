@@ -79,6 +79,13 @@ pub struct WebPushNotificationFailed {
     pub deleted: bool,
 }
 
+/// Remembers the first listener error so the remaining subscriptions are still handled.
+fn keep_first_error(first: &mut Option<::laravel::Error>, result: ::laravel::Result<()>) {
+    if let Err(error) = result {
+        first.get_or_insert(error);
+    }
+}
+
 /// The `webpush` notification channel (the PHP `WebPushChannel`).
 ///
 /// A notification builds a [`WebPushMessage`](crate::WebPushMessage) or a
@@ -126,16 +133,21 @@ impl WebPush {
             .unzip();
         let results = client.send_many(&subscriptions, &payload, message.options()).await;
 
+        // A failing listener must not stop the loop: later expired rows still need deleting.
+        let mut failure = None;
+
         for ((subscription, record), result) in subscriptions.into_iter().zip(records).zip(results) {
             match result {
                 Ok(report) if report.is_success() => {
-                    ::laravel::event::dispatch(WebPushNotificationSent {
+                    let dispatched = ::laravel::event::dispatch(WebPushNotificationSent {
                         report,
                         subscription,
                         record,
                         message: message.clone(),
                     })
-                    .await?;
+                    .await;
+
+                    keep_first_error(&mut failure, dispatched);
                 }
                 Ok(report) => {
                     let deleted = match &record {
@@ -145,7 +157,7 @@ impl WebPush {
                         _ => false,
                     };
 
-                    ::laravel::event::dispatch(WebPushNotificationFailed {
+                    let dispatched = ::laravel::event::dispatch(WebPushNotificationFailed {
                         endpoint: subscription.endpoint().to_owned(),
                         report: Some(report),
                         error: None,
@@ -154,10 +166,12 @@ impl WebPush {
                         message: message.clone(),
                         deleted,
                     })
-                    .await?;
+                    .await;
+
+                    keep_first_error(&mut failure, dispatched);
                 }
                 Err(error) => {
-                    ::laravel::event::dispatch(WebPushNotificationFailed {
+                    let dispatched = ::laravel::event::dispatch(WebPushNotificationFailed {
                         endpoint: subscription.endpoint().to_owned(),
                         report: None,
                         error: Some(error),
@@ -166,14 +180,16 @@ impl WebPush {
                         message: message.clone(),
                         deleted: false,
                     })
-                    .await?;
+                    .await;
+
+                    keep_first_error(&mut failure, dispatched);
                 }
             }
         }
 
         for (subscription, record) in unusable {
             if let (Err(error), Some(record)) = (subscription, record) {
-                ::laravel::event::dispatch(WebPushNotificationFailed {
+                let dispatched = ::laravel::event::dispatch(WebPushNotificationFailed {
                     endpoint: record.endpoint.clone(),
                     report: None,
                     error: Some(error),
@@ -182,11 +198,13 @@ impl WebPush {
                     message: message.clone(),
                     deleted: false,
                 })
-                .await?;
+                .await;
+
+                keep_first_error(&mut failure, dispatched);
             }
         }
 
-        Ok(())
+        failure.map_or(Ok(()), Err)
     }
 
     fn check(message: &PushMessage) -> ::laravel::Result<()> {
