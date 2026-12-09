@@ -144,8 +144,12 @@ impl WebPushConfig {
         })
     }
 
-    /// A query on the subscriptions table and connection.
-    pub(crate) fn table(&self) -> Builder {
+    /// A query on the configured subscriptions table and connection (`WEBPUSH_DB_TABLE`,
+    /// `WEBPUSH_DB_CONNECTION`).
+    ///
+    /// Use it instead of [`PushSubscription::query`](crate::PushSubscription), which always reads
+    /// `push_subscriptions` on the default connection.
+    pub fn table(&self) -> Builder {
         let builder = db::table(self.table.clone());
 
         match non_empty(self.connection.as_ref()) {

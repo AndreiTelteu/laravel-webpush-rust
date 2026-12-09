@@ -15,7 +15,7 @@ use crate::subscription::Subscription;
 /// The model's own `query()` reads `push_subscriptions` on the default connection. The package's
 /// helpers ([`HasPushSubscriptions`](crate::HasPushSubscriptions), [`find_by_endpoint`](Self::find_by_endpoint)
 /// and the channel) use `WEBPUSH_DB_TABLE` and `WEBPUSH_DB_CONNECTION`, so prefer them when you
-/// change either.
+/// change either. For a custom query, start from [`WebPushConfig::table`].
 #[model(table = "push_subscriptions")]
 pub struct PushSubscription {
     /// The key.
@@ -39,6 +39,9 @@ pub struct PushSubscription {
 }
 
 impl PushSubscription {
+    /// The length of the `endpoint` column, as in the migration.
+    pub const ENDPOINT_MAX_LENGTH: u32 = 1024;
+
     /// The subscription the client sends to.
     ///
     /// # Errors
