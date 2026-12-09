@@ -231,6 +231,28 @@ async fn the_config_section_reads_the_environment_with_php_defaults() {
 }
 
 #[laravel::test]
+async fn the_connect_timeout_is_read_from_the_environment() {
+    let defaults = configure().create();
+    let config = defaults.config();
+    let settings = config
+        .section::<WebPushConfig>()
+        .client_config(&config.app.url, &config.app.base_path)
+        .unwrap();
+
+    assert_eq!(settings.connect_timeout.as_secs(), 10);
+
+    let app = configure().with_env("WEBPUSH_CONNECT_TIMEOUT", "3").create();
+    let config = app.config();
+    let settings = config
+        .section::<WebPushConfig>()
+        .client_config(&config.app.url, &config.app.base_path)
+        .unwrap();
+
+    assert_eq!(settings.connect_timeout.as_secs(), 3);
+    assert_eq!(settings.timeout.as_secs(), 30, "the request timeout is independent");
+}
+
+#[laravel::test]
 async fn a_pem_file_wins_and_is_resolved_against_the_application_root() {
     let (public, private) = common::rfc_pair();
     let dir = temp_dir();

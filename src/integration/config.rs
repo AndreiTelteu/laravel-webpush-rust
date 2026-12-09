@@ -50,6 +50,9 @@ pub struct WebPushConfig {
     /// Request timeout.
     #[env("WEBPUSH_TIMEOUT", seconds, default = 30)]
     pub timeout: ExactDuration,
+    /// Connect timeout.
+    #[env("WEBPUSH_CONNECT_TIMEOUT", seconds, default = 10)]
+    pub connect_timeout: ExactDuration,
     /// How many subscriptions are sent to at the same time.
     #[env("WEBPUSH_MAX_CONCURRENCY", default = 20)]
     pub max_concurrency: usize,
@@ -138,9 +141,9 @@ impl WebPushConfig {
             ttl: self.ttl,
             urgency: self.urgency,
             timeout: self.timeout.into(),
+            connect_timeout: self.connect_timeout.into(),
             max_concurrency: self.max_concurrency,
             logging: self.logging,
-            ..ClientConfig::default()
         })
     }
 

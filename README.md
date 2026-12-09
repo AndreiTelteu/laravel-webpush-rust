@@ -66,6 +66,7 @@ Settings are read from the environment. Put them in `.env`:
 | `WEBPUSH_TTL` | `2419200` | Seconds a push service keeps an undelivered message, when the message sets none (four weeks). |
 | `WEBPUSH_URGENCY` | none | `very-low`, `low`, `normal` or `high`, when the message sets none. |
 | `WEBPUSH_TIMEOUT` | `30` | Request timeout in seconds. |
+| `WEBPUSH_CONNECT_TIMEOUT` | `10` | Connect timeout in seconds. |
 | `WEBPUSH_MAX_CONCURRENCY` | `20` | Subscriptions sent to at the same time. |
 | `WEBPUSH_LOGGING` | `false` | Emit a `tracing` debug event for every request (the push service's origin, never the endpoint path). |
 
