@@ -390,7 +390,7 @@ the error and report types. The HTTP stack (`reqwest` 0.13 with rustls and the `
 | Migration (`morphs`, `endpoint` 1024 ASCII unique, keys, encoding, timestamps) | Yes, as one migration. |
 | `aesgcm` content encoding | Not supported; sent as `aes128gcm` (see above). |
 | `config('webpush.model')`, a custom subscription model | Not ported: the model is `PushSubscription`. |
-| `client_options` (Guzzle or Laravel HTTP client options) | Not ported: `WEBPUSH_TIMEOUT` only. |
+| `client_options` (Guzzle or Laravel HTTP client options) | Not ported as free-form options: `WEBPUSH_TIMEOUT`, `WEBPUSH_MAX_CONCURRENCY` and `WEBPUSH_LOGGING` are typed keys, and the system proxy variables (`HTTPS_PROXY`, `ALL_PROXY`) apply. |
 | `ReportHandlerInterface` to replace the report handler | Not ported: listen for the two events instead. |
 | Publishing config and migration stubs | Not needed: config comes from the environment and the migration runs with `laravel migrate`. |
 | Owners with string keys | Not supported: `subscribable_id` is an integer, as `morphs` creates it. |

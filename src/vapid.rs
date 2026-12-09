@@ -209,7 +209,8 @@ impl Vapid {
 
         if !scheme_ok {
             return Err(Error::Vapid(
-                "the subject must be a mailto: address or an https: URL (set VAPID_SUBJECT or APP_URL)".to_owned(),
+                "the subject must be a mailto: address or an http: or https: URL (set VAPID_SUBJECT or APP_URL)"
+                    .to_owned(),
             ));
         }
 

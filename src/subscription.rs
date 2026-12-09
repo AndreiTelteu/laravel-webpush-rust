@@ -133,7 +133,9 @@ impl Subscription {
             reqwest::Url::parse(&endpoint).map_err(|_| Error::Subscription("the endpoint is not a URL".to_owned()))?;
 
         if !matches!(url.scheme(), "https" | "http") || url.host_str().is_none() {
-            return Err(Error::Subscription("the endpoint must be an https: URL".to_owned()));
+            return Err(Error::Subscription(
+                "the endpoint must be an http: or https: URL".to_owned(),
+            ));
         }
 
         let keys = match (present(p256dh), present(auth)) {

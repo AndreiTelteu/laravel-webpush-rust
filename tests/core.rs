@@ -213,6 +213,15 @@ fn subscription_keys_accept_padded_unpadded_and_standard_base64() {
 }
 
 #[test]
+fn the_endpoint_error_names_both_accepted_schemes() {
+    let browser = Browser::new();
+    let error = Subscription::new("ftp://push.example.net/x", &browser.p256dh(), &browser.auth_secret()).unwrap_err();
+
+    assert!(error.to_string().contains("must be an http: or https: URL"));
+    assert!(Subscription::new("http://127.0.0.1/x", &browser.p256dh(), &browser.auth_secret()).is_ok());
+}
+
+#[test]
 fn invalid_subscriptions_are_refused() {
     let browser = Browser::new();
     let p256dh = browser.p256dh();
