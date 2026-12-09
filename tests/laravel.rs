@@ -605,6 +605,59 @@ async fn a_fixed_route_sends_a_declarative_message() {
 }
 
 #[laravel::test]
+async fn a_failing_listener_does_not_stop_the_remaining_subscriptions() {
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    let server = MockServer::start().await;
+
+    mount(&server, "first", 410).await;
+    mount(&server, "second", 410).await;
+
+    let app = boot(configure().with_events(|events, _| {
+        events.listen(
+            async |_event: event::Event<WebPushNotificationFailed>| -> laravel::Result<()> {
+                match CALLS.fetch_add(1, Ordering::SeqCst) {
+                    0 => Err(laravel::abort_with(500, "the listener failed")),
+                    _ => Ok(()),
+                }
+            },
+        );
+    }))
+    .await;
+    let first = Browser::new();
+    let second = Browser::new();
+
+    let result = app
+        .scope(async || -> laravel::Result<()> {
+            let taylor = user("Taylor").await?;
+
+            for (name, browser) in [("first", &first), ("second", &second)] {
+                taylor
+                    .update_push_subscription(
+                        &endpoint(&server, name),
+                        Some(&browser.p256dh()),
+                        Some(&browser.auth_secret()),
+                        None,
+                    )
+                    .await?;
+            }
+
+            let sent = notification::to(&taylor).send(AccountApproved).await;
+
+            assert!(
+                taylor.push_subscriptions().await?.is_empty(),
+                "both expired rows are deleted"
+            );
+
+            sent
+        })
+        .await;
+
+    assert!(result.is_err_and(|error| error.to_string().contains("the listener failed")));
+    assert_eq!(CALLS.load(Ordering::SeqCst), 2, "the second event is still dispatched");
+}
+
+#[laravel::test]
 async fn an_unusable_stored_subscription_dispatches_a_failure_and_the_rest_still_send() {
     let server = MockServer::start().await;
 
