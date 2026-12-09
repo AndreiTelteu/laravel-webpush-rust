@@ -330,7 +330,8 @@ With the framework, resolve the configured client with `laravel::resolve::<WebPu
 
 An `Error` means the request could not be built: `Subscription` (invalid endpoint or keys),
 `UnsupportedContentEncoding`, `Vapid` (unusable keys or subject), `PayloadTooLarge` (over 4078 bytes), `Message` (a
-declarative message without title or navigate URL), `Options` (an invalid topic), `Encryption` and `Config`.
+payload that cannot be built), `MessageValidation` (a declarative message without title or navigate URL), `Options`
+(an invalid topic), `Encryption` and `Config`.
 Everything the push service answers is a `SendReport`. The crate does not retry on its own; a queued notification is
 retried by the framework's queue.
 

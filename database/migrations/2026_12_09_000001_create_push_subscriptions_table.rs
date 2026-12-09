@@ -11,7 +11,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             blueprint.foreign_id("subscribable_id");
             // Push services such as Microsoft WNS exceed 500 characters. ASCII keeps the unique
             // index within the MySQL and MariaDB key length.
-            blueprint.string("endpoint").length(1024).charset("ascii").unique();
+            blueprint
+                .string("endpoint")
+                .length(crate::PushSubscription::ENDPOINT_MAX_LENGTH)
+                .charset("ascii")
+                .unique();
             blueprint.string("public_key").nullable();
             blueprint.string("auth_token").nullable();
             blueprint.string("content_encoding").nullable();

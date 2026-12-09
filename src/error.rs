@@ -28,10 +28,13 @@ pub enum Error {
         /// The largest payload a push service must accept.
         max: usize,
     },
-    /// The message cannot be turned into a payload, for example a declarative message without a
-    /// title.
+    /// The message cannot be turned into a payload.
     #[error("Invalid Web Push message: {0}")]
     Message(String),
+    /// A declarative message lacks a required field: `title` or `navigate` (the PHP
+    /// `MessageValidationFailed`).
+    #[error("Invalid Web Push message: {0}")]
+    MessageValidation(String),
     /// TTL, urgency or topic is not valid (RFC 8030).
     #[error("Invalid Web Push options: {0}")]
     Options(String),

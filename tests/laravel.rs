@@ -347,6 +347,36 @@ async fn a_custom_table_name_is_used_by_the_migration_and_the_helpers() {
     .unwrap();
 }
 
+#[laravel::test]
+async fn the_configured_table_is_public_and_the_endpoint_length_matches_the_migration() {
+    let app = boot(configure().with_env("WEBPUSH_DB_TABLE", "browser_subscriptions")).await;
+    let browser = Browser::new();
+
+    assert_eq!(PushSubscription::ENDPOINT_MAX_LENGTH, 1024);
+
+    app.scope(async || -> laravel::Result<()> {
+        let taylor = user("Taylor").await?;
+
+        taylor
+            .update_push_subscription(
+                "https://push.example.net/t",
+                Some(&browser.p256dh()),
+                Some(&browser.auth_secret()),
+                None,
+            )
+            .await?;
+
+        let rows = WebPushConfig::current().table().get::<PushSubscription>().await?;
+
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].endpoint, "https://push.example.net/t");
+
+        Ok(())
+    })
+    .await
+    .unwrap();
+}
+
 // ---- HasPushSubscriptions -----------------------------------------------------------------------------------
 
 #[laravel::test]

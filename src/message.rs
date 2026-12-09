@@ -539,16 +539,16 @@ impl DeclarativeWebPushMessage {
     ///
     /// # Errors
     ///
-    /// [`Error::Message`] when `title` or `navigate` is blank (`MessageValidationFailed`).
+    /// [`Error::MessageValidation`] when `title` or `navigate` is blank (`MessageValidationFailed`).
     pub fn to_array(&self) -> Result<Value> {
         if self.title.as_deref().is_none_or(blank) {
-            return Err(Error::Message(
+            return Err(Error::MessageValidation(
                 "\"title\" must be set for Declarative Web Push messages".to_owned(),
             ));
         }
 
         if self.navigate.as_deref().is_none_or(blank) {
-            return Err(Error::Message(
+            return Err(Error::MessageValidation(
                 "\"navigate\" must be set for Declarative Web Push messages".to_owned(),
             ));
         }
@@ -625,7 +625,7 @@ impl PushMessage {
     ///
     /// # Errors
     ///
-    /// [`Error::Message`] for a declarative message without title or navigate URL.
+    /// [`Error::MessageValidation`] for a declarative message without title or navigate URL.
     pub fn to_array(&self) -> Result<Value> {
         match self {
             Self::Generic(message) => Ok(message.to_array()),
